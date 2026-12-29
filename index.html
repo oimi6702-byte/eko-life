@@ -8,14 +8,13 @@
         body { margin: 0; overflow: hidden; background: #000; font-family: 'Arial Black', Gadget, sans-serif; user-select: none; -webkit-tap-highlight-color: transparent; }
         canvas { display: block; touch-action: none; }
         #ui-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; color: white; }
-        .hud-element { pointer-events: auto; position: absolute; }
+ .hud-element { pointer-events: auto; position: absolute; }
         
-        /* GTA Style HUD */
         #minimap { bottom: 20px; left: 20px; width: 140px; height: 140px; border: 4px solid rgba(0,0,0,0.8); background: rgba(0,0,0,0.4); overflow: hidden; box-shadow: 0 0 10px rgba(0,0,0,0.5); }
         #minimap-canvas { width: 100%; height: 100%; }
         
         #status-hud { top: 20px; right: 20px; text-align: right; }
-        .stat-text { font-size: 28px; font-weight: 900; text-shadow: 2px 2px 0px #000, -2px -2px 0px #000, 2px -2px 0px #000, -2px 2px 0px #000; letter-spacing: 1px; }
+ .stat-text { font-size: 28px; font-weight: 900; text-shadow: 2px 2px 0px #000, -2px -2px 0px #000, 2px -2px 0px #000, -2px 2px 0px #000; letter-spacing: 1px; }
         #money { color: #2ecc71; }
         #rep { font-size: 14px; color: #f1c40f; margin-top: -5px; }
         
@@ -23,8 +22,14 @@
         #mission-title { color: #f1c40f; margin: 0; font-size: 13px; text-transform: uppercase; font-weight: bold; }
         #mission-desc { margin: 4px 0 0 0; font-size: 16px; line-height: 1.2; }
         
+        #dialogue-box { position: absolute; bottom: 180px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.9); border: 2px solid #f1c40f; padding: 15px; width: 80%; max-width: 500px; display: none; pointer-events: auto; color: white; }
+        #dialogue-name { color: #f1c40f; font-weight: bold; margin-bottom: 5px; font-size: 14px; }
+        #dialogue-text { font-size: 18px; }
+
+        #interaction-prompt { position: absolute; bottom: 120px; left: 50%; transform: translateX(-50%); background: rgba(241,196,15,0.9); color: black; padding: 5px 15px; border-radius: 20px; font-weight: bold; display: none; }
+        
         #mobile-controls { position: absolute; bottom: 30px; right: 30px; display: none; width: 220px; height: 150px; }
-        .btn-circle { width: 70px; height: 70px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 2px solid white; cursor: pointer; pointer-events: auto; }
+ .btn-circle { width: 70px; height: 70px; background: rgba(255,255,255,0.2); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; border: 2px solid white; cursor: pointer; pointer-events: auto; }
         #btn-action { position: absolute; bottom: 70px; right: 0; background: #f1c40f; color: black; }
         #btn-accel { position: absolute; bottom: 0; right: 0; background: #2ecc71; }
         #btn-brake { position: absolute; bottom: 0; right: 80px; background: #e74c3c; }
@@ -39,7 +44,7 @@
         @media (max-width: 1024px) { #mobile-controls, #joystick-zone { display: block; } }
 
         #loading { position: fixed; inset: 0; background: black; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; color: #f1c40f; }
-        .spinner { border: 4px solid rgba(241,196,15,0.3); border-top: 4px solid #f1c40f; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 10px; }
+ .spinner { border: 4px solid rgba(241,196,15,0.3); border-top: 4px solid #f1c40f; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin-bottom: 10px; }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
     </style>
 </head>
@@ -58,13 +63,18 @@
             <div id="rep" class="stat-text">REP: 10</div>
         </div>
         <div id="mission-panel" class="hud-element">
-            <p id="mission-title">Mission: Welcome to Eko</p>
-            <p id="mission-desc">Drive to the market stalls near the lagoon. Find Baba.</p>
+            <p id="mission-title">Mission</p>
+            <p id="mission-desc">Loading...</p>
+        </div>
+        <div id="interaction-prompt">PRESS E / ACTION</div>
+        <div id="dialogue-box">
+            <div id="dialogue-name">NAME (ROLE)</div>
+            <div id="dialogue-text">Dialogue goes here...</div>
         </div>
         
         <div id="joystick-zone"><div id="joystick-base"><div id="joystick-stick"></div></div></div>
         <div id="mobile-controls">
-            <div id="btn-action" class="btn-circle">ENTER</div>
+            <div id="btn-action" class="btn-circle">ACTION</div>
             <div id="btn-accel" class="btn-circle">GAS</div>
             <div id="btn-brake" class="btn-circle">REV</div>
         </div>
@@ -73,277 +83,361 @@
     <script type="module">
         import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
-        // --- CORE CONFIG ---
+        const SAVE_KEY = 'eko_life_v2';
         const WORLD_SIZE = 1200;
         const GRID_STEP = 100;
-        const ROAD_W = 24;
         const IS_MOBILE = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
 
         // --- GAME STATE ---
         const state = {
-            money: parseInt(localStorage.getItem('eko_money')) || 500,
-            rep: parseInt(localStorage.getItem('eko_rep')) || 10,
-            pos: new THREE.Vector3(0, 1.2, 0),
+            money: 500,
+            rep: 10,
+            missionStep: 0,
+            hasPackage: false,
+            pos: { x: 0, y: 1.2, z: 0 },
             inVehicle: false,
             vehicle: null,
             time: 14,
-            missions: [
-                { title: "Welcome to Eko", desc: "Explore the roads of Lagos. Find a Danfo bus.", target: new THREE.Vector3(50, 0, 50) }
-            ],
-            currentMission: 0
+            currentDialogue: null
         };
 
-        const save = () => {
-            localStorage.setItem('eko_money', state.money);
-            localStorage.setItem('eko_rep', state.rep);
+        const loadGame = () => {
+            try {
+                const saved = JSON.parse(localStorage.getItem(SAVE_KEY));
+                if (saved) {
+                    state.money = saved.money ?? 500;
+                    state.rep = saved.rep ?? 10;
+                    state.missionStep = saved.missionStep ?? 0;
+                    state.hasPackage = saved.hasPackage ?? false;
+                    state.pos = saved.pos ?? { x: 0, y: 1.2, z: 0 };
+                }
+            } catch (e) { console.error("Save load failed", e); }
+        };
+        const saveGame = () => {
+            const data = { 
+                money: state.money, 
+                rep: state.rep, 
+                missionStep: state.missionStep, 
+                hasPackage: state.hasPackage,
+                pos: { x: player.position.x, y: player.position.y, z: player.position.z }
+            };
+            localStorage.setItem(SAVE_KEY, JSON.stringify(data));
         };
 
         // --- RENDERER SETUP ---
         const scene = new THREE.Scene();
         scene.background = new THREE.Color(0x87ceeb);
         scene.fog = new THREE.FogExp2(0x87ceeb, 0.0015);
-
         const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1500);
         const renderer = new THREE.WebGLRenderer({ antialias: !IS_MOBILE, powerPreference: "high-performance" });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
         renderer.setSize(window.innerWidth, window.innerHeight);
         document.body.appendChild(renderer.domElement);
-
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
-        scene.add(ambientLight);
+        scene.add(new THREE.AmbientLight(0xffffff, 0.6));
         const sun = new THREE.DirectionalLight(0xffffff, 1.2);
         sun.position.set(200, 500, 200);
         scene.add(sun);
 
-        // --- WORLD GENERATION ---
+        // --- WORLD ---
         const world = new THREE.Group();
         scene.add(world);
-
-        // Ground and Roads
-        const groundGeo = new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE);
-        const groundMat = new THREE.MeshPhongMaterial({ color: 0x2c3e50 });
-        const ground = new THREE.Mesh(groundGeo, groundMat);
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE), new THREE.MeshPhongMaterial({ color: 0x2c3e50 }));
         ground.rotation.x = -Math.PI / 2;
         world.add(ground);
 
-        // Grid of roads and buildings
         const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-        const buildingColors = [0x95a5a6, 0x7f8c8d, 0xbdc3c7, 0xe67e22, 0xd35400];
-        
+        const buildColors = [0x95a5a6, 0x7f8c8d, 0xbdc3c7, 0xe67e22, 0xd35400];
         for(let x = -WORLD_SIZE/2; x <= WORLD_SIZE/2; x += GRID_STEP) {
             for(let z = -WORLD_SIZE/2; z <= WORLD_SIZE/2; z += GRID_STEP) {
-                // Road planes
                 if (Math.abs(x) < 5 || Math.abs(z) < 5) {
                     const road = new THREE.Mesh(new THREE.PlaneGeometry(GRID_STEP, GRID_STEP), new THREE.MeshPhongMaterial({color: 0x333333}));
                     road.rotation.x = -Math.PI/2; road.position.set(x, 0.01, z);
                     world.add(road);
                 } else {
-                    // Buildings
                     const h = 15 + Math.random() * 60;
-                    const b = new THREE.Mesh(boxGeo, new THREE.MeshPhongMaterial({color: buildingColors[Math.floor(Math.random()*buildingColors.length)]}));
-                    b.scale.set(40, h, 40); b.position.set(x, h/2, z);
-                    world.add(b);
-                    
-                    // Street lights at corners
-                    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 10), new THREE.MeshPhongMaterial({color: 0x222222}));
-                    pole.position.set(x - 25, 5, z - 25);
-                    world.add(pole);
+                    const b = new THREE.Mesh(boxGeo, new THREE.MeshPhongMaterial({color: buildColors[Math.floor(Math.random()*buildColors.length)]}));
+                    b.scale.set(40, h, 40); b.position.set(x, h/2, z); world.add(b);
                 }
             }
         }
-
-        // Lagoon Edge
         const lagoon = new THREE.Mesh(new THREE.PlaneGeometry(300, WORLD_SIZE), new THREE.MeshPhongMaterial({color: 0x2980b9, transparent: true, opacity: 0.7}));
-        lagoon.rotation.x = -Math.PI/2; lagoon.position.set(-450, -0.5, 0);
-        world.add(lagoon);
+        lagoon.rotation.x = -Math.PI/2; lagoon.position.set(-450, -0.5, 0); world.add(lagoon);
 
-        // Market Area
+        // --- MARKET & STALLS ---
+        const marketArea = new THREE.Group();
         for(let i=0; i<10; i++) {
             const stall = new THREE.Mesh(boxGeo, new THREE.MeshPhongMaterial({color: 0xc0392b}));
             stall.scale.set(6, 4, 8); stall.position.set(-30, 2, -100 + i*25);
-            world.add(stall);
+            marketArea.add(stall);
         }
+        scene.add(marketArea);
 
-        // --- ENTITIES ---
+        // --- PLAYER ---
         const player = new THREE.Group();
-        const playerMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 1.2), new THREE.MeshPhongMaterial({color: 0x34495e}));
-        playerMesh.position.y = 1; player.add(playerMesh);
+        player.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 1.2), new THREE.MeshPhongMaterial({color: 0x34495e})));
+        player.position.y = 1;
         scene.add(player);
 
-        const vehicles = [];
-        const createVehicle = (x, z, isDanfo = false) => {
-            const v = new THREE.Group();
-            const body = new THREE.Mesh(boxGeo, new THREE.MeshPhongMaterial({color: isDanfo ? 0xf1c40f : 0xffffff}));
-            if (isDanfo) {
-                body.scale.set(3, 2.5, 6);
-                const stripe = new THREE.Mesh(boxGeo, new THREE.MeshPhongMaterial({color: 0x000000}));
-                stripe.scale.set(3.1, 0.4, 6.1); stripe.position.y = -0.5;
-                v.add(stripe);
-            } else {
-                body.scale.set(2.5, 1.8, 5);
-            }
-            v.add(body);
-            v.position.set(x, 1.5, z);
-            v.userData = { speed: 0, accel: 0, rot: 0, isDanfo };
-            scene.add(v);
-            vehicles.push(v);
-            return v;
-        };
+        // --- NPCS ---
+        const npcs = [];
+        const npcRoles = [
+            {n:"Baba", r:"Market Elder", d:"Welcome, pikin. Go see Musa at the bus park.", x:-25, z:-100, m:true},
+            {n:"Musa", r:"Bus Conductor", d:"Oya, enter with your load! Wait, carry this to Nurse Titi.", x:20, z:50},
+            {n:"Nurse Titi", r:"Nurse", d:"Thank you! Tell Baba I received the medicine.", x:-400, z:20},
+            {n:"Chidi", r:"Mechanic", d:"Your engine sound like generator, bring am later."},
+            {n:"Funke", r:"Food Seller", d:"Hot jollof rice dey here! Only ₦100 per plate.", shop:true, price:100},
+            {n:"Emeka", r:"Security Guard", d:"Oga, no parking for here o."},
+            {n:"Bisi", r:"Student", d:"UNILAG exams dey stress me jare."},
+            {n:"Ibrahim", r:"Fisherman", d:"Lagoon water cold today, but fish plenty."},
+            {n:"Joy", r:"Office Worker", d:"Third Mainland Bridge traffic na die."},
+            {n:"Tunde", r:"Okada Man", d:"I fit carry you go anywhere, just pay."},
+            {n:"Kelechi", r:"Trader", d:"Pure water, cold pure water!"},
+            {n:"Amina", r:"Student", d:"Lagos life no easy at all."},
+            {n:"Segun", r:"Driver", d:"Move your motor, you dey block road!"},
+            {n:"Uche", r:"Office Worker", d:"I late for meeting for Victoria Island."},
+            {n:"Fatima", r:"Food Seller", d:"Suya spicy well well, you go like am."},
+            {n:"Obi", r:"Mechanic", d:"Spare parts cost now, na dollar cause am."}
+        ];
 
-        // Populate traffic
-        for(let i=0; i<20; i++) {
-            createVehicle((Math.random()-0.5)*800, (Math.random()-0.5)*800, Math.random() > 0.6);
-        }
+        npcRoles.forEach((role, i) => {
+            const group = new THREE.Group();
+            const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 1.2), new THREE.MeshPhongMaterial({color: Math.random() * 0xffffff}));
+            body.position.y = 1; group.add(body);
+            group.position.set(role.x || (Math.random()-0.5)*400, 0, role.z || (Math.random()-0.5)*400);
+            group.userData = { ...role, waypoints: [], currentWp: 0, wait: 0 };
+            
+            // Random waypoints for walking
+            for(let j=0; j<4; j++) group.userData.waypoints.push(new THREE.Vector3(group.position.x + (Math.random()-0.5)*40, 0, group.position.z + (Math.random()-0.5)*40));
+            
+            scene.add(group);
+            npcs.push(group);
+        });
+
+        // --- VEHICLES ---
+        const vehicles = [];
+        const createVehicle = (x, z, danfo) => {
+            const v = new THREE.Group();
+            const body = new THREE.Mesh(boxGeo, new THREE.MeshPhongMaterial({color: danfo ? 0xf1c40f : 0xffffff}));
+            body.scale.set(danfo?3:2.5, danfo?2.5:1.8, danfo?6:5); v.add(body);
+            if(danfo) { 
+                const s = new THREE.Mesh(boxGeo, new THREE.MeshPhongMaterial({color: 0})); 
+                s.scale.set(3.1, 0.4, 6.1); s.position.y = -0.5; v.add(s); 
+            }
+            v.position.set(x, 1.5, z); v.userData = { speed: 0, rot: 0, danfo };
+            scene.add(v); vehicles.push(v); return v;
+        };
+        for(let i=0; i<15; i++) createVehicle((Math.random()-0.5)*800, (Math.random()-0.5)*800, Math.random()>0.6);
+
+        // --- MISSIONS ---
+        const missions = [
+            { t: "Find Baba", d: "Talk to Baba at the market stalls near the lagoon.", target: npcs[0].position },
+            { t: "Deliver Goods", d: "Musa has a package at the bus park. Find him.", target: npcs[1].position },
+            { t: "Final Stop", d: "Deliver the package to Nurse Titi.", target: npcs[2].position },
+            { t: "Mission Complete", d: "You've earned your stripes in Eko! Feel free to explore.", target: null }
+        ];
 
         // --- CONTROLS ---
         const keys = {};
         const touch = { active: false, x: 0, y: 0 };
-        document.addEventListener('keydown', e => { keys[e.code] = true; if(e.code === 'KeyF') toggleVehicle(); });
+        const mobileKeys = { accel: false, brake: false };
+        document.addEventListener('keydown', e => { 
+            keys[e.code] = true; 
+            if(e.code === 'KeyE' || e.code === 'Enter') handleAction(); 
+        });
         document.addEventListener('keyup', e => keys[e.code] = false);
 
-        // Mobile touch logic
+        const handleAction = () => {
+            if (state.currentDialogue) {
+                closeDialogue();
+                return;
+            }
+            // Check NPCs
+            let nearestNpc = null, minDist = 6;
+            npcs.forEach(n => {
+                const d = n.position.distanceTo(player.position);
+                if (d < minDist) { minDist = d; nearestNpc = n; }
+            });
+
+            if (nearestNpc) {
+                talkTo(nearestNpc);
+                return;
+            }
+
+            // Check Vehicles
+            if (state.inVehicle) {
+                state.inVehicle = false;
+                player.position.copy(state.vehicle.position).add(new THREE.Vector3(4, 0, 0));
+                state.vehicle = null;
+                document.getElementById('btn-action').innerText = "ACTION";
+            } else {
+                vehicles.forEach(v => {
+                    if (v.position.distanceTo(player.position) < 8) {
+                        state.inVehicle = true; state.vehicle = v;
+                        document.getElementById('btn-action').innerText = "EXIT";
+                    }
+                });
+            }
+        };
+
+        const talkTo = (npc) => {
+            const ud = npc.userData;
+            let text = ud.d;
+            
+            // Mission Logic
+            if (ud.n === "Baba" && state.missionStep === 0) {
+                state.missionStep = 1;
+                state.rep += 5;
+                saveGame();
+            } else if (ud.n === "Musa" && state.missionStep === 1) {
+                state.missionStep = 2;
+                state.hasPackage = true;
+                text = "Ah, Baba boy! Take this drug to Nurse Titi sharp sharp!";
+                saveGame();
+            } else if (ud.n === "Nurse Titi" && state.missionStep === 2 && state.hasPackage) {
+                state.missionStep = 3;
+                state.hasPackage = false;
+                state.money += 1000;
+                state.rep += 20;
+                text = "God bless you! Here is ₦1000 for your trouble.";
+                saveGame();
+            }
+
+            // Shop Logic
+            if (ud.shop && state.money >= ud.price) {
+                state.money -= ud.price;
+                text = "Enjoy your jollof, oga! Naira well spent.";
+                saveGame();
+            }
+
+            document.getElementById('dialogue-name').innerText = `${ud.n} (${ud.r})`;
+            document.getElementById('dialogue-text').innerText = text;
+            document.getElementById('dialogue-box').style.display = 'block';
+            state.currentDialogue = npc;
+        };
+
+        const closeDialogue = () => {
+            document.getElementById('dialogue-box').style.display = 'none';
+            state.currentDialogue = null;
+        };
+
+        // Mobile UI Setup
         const joyStick = document.getElementById('joystick-stick');
         const joyBase = document.getElementById('joystick-base');
-        let joyLimit = 50;
-
         document.getElementById('joystick-zone').addEventListener('touchstart', e => { touch.active = true; }, {passive: false});
         document.addEventListener('touchmove', e => {
             if(!touch.active) return;
-            const t = e.touches[0];
-            const rect = joyBase.getBoundingClientRect();
-            const dx = t.clientX - (rect.left + 50);
-            const dy = t.clientY - (rect.top + 50);
-            const dist = Math.sqrt(dx*dx + dy*dy);
-            const angle = Math.atan2(dy, dx);
-            const r = Math.min(dist, joyLimit);
-            touch.x = (dx / r) || 0;
-            touch.y = (dy / r) || 0;
+            const t = e.touches[0], rect = joyBase.getBoundingClientRect();
+            const dx = t.clientX - (rect.left + 50), dy = t.clientY - (rect.top + 50);
+            const dist = Math.sqrt(dx*dx + dy*dy), angle = Math.atan2(dy, dx), r = Math.min(dist, 50);
+            touch.x = (dx / r) || 0; touch.y = (dy / r) || 0;
             joyStick.style.transform = `translate(${touch.x * r}px, ${touch.y * r}px)`;
         });
-        document.addEventListener('touchend', () => {
-            touch.active = false; touch.x = 0; touch.y = 0;
-            joyStick.style.transform = 'translate(0,0)';
-        });
-
-        document.getElementById('btn-action').addEventListener('touchstart', (e) => { e.preventDefault(); toggleVehicle(); });
-        const mobileKeys = { accel: false, brake: false };
+        document.addEventListener('touchend', () => { touch.active = false; touch.x = 0; touch.y = 0; joyStick.style.transform = 'translate(0,0)'; });
+        document.getElementById('btn-action').addEventListener('touchstart', (e) => { e.preventDefault(); handleAction(); });
         document.getElementById('btn-accel').addEventListener('touchstart', () => mobileKeys.accel = true);
         document.getElementById('btn-accel').addEventListener('touchend', () => mobileKeys.accel = false);
         document.getElementById('btn-brake').addEventListener('touchstart', () => mobileKeys.brake = true);
         document.getElementById('btn-brake').addEventListener('touchend', () => mobileKeys.brake = false);
 
-        function toggleVehicle() {
-            if (state.inVehicle) {
-                state.inVehicle = false;
-                player.position.copy(state.vehicle.position).add(new THREE.Vector3(4, 0, 0));
-                state.vehicle = null;
-                document.getElementById('btn-action').innerText = "ENTER";
-            } else {
-                vehicles.forEach(v => {
-                    if (v.position.distanceTo(player.position) < 8) {
-                        state.inVehicle = true;
-                        state.vehicle = v;
-                        document.getElementById('btn-action').innerText = "EXIT";
-                    }
-                });
-            }
-        }
-
         // --- MAIN LOOP ---
         const clock = new THREE.Clock();
-        const minimapCanvas = document.getElementById('minimap-canvas');
-        const mctx = minimapCanvas.getContext('2d');
-        minimapCanvas.width = 140; minimapCanvas.height = 140;
+        const mcanvas = document.getElementById('minimap-canvas');
+        const mctx = mcanvas.getContext('2d');
+        mcanvas.width = 140; mcanvas.height = 140;
 
-        function updateHUD() {
-            document.getElementById('money').innerText = `₦ ${state.money}`;
-            document.getElementById('rep').innerText = `REP: ${state.rep}`;
-            
-            // Minimap
-            mctx.fillStyle = '#2c3e50'; mctx.fillRect(0,0,140,140);
-            mctx.strokeStyle = '#7f8c8d'; mctx.lineWidth = 1;
-            for(let i=0; i<140; i+=10) { mctx.beginPath(); mctx.moveTo(i,0); mctx.lineTo(i,140); mctx.stroke(); mctx.beginPath(); mctx.moveTo(0,i); mctx.lineTo(140,i); mctx.stroke(); }
-            
-            const mx = (player.position.x / WORLD_SIZE) * 140 + 70;
-            const mz = (player.position.z / WORLD_SIZE) * 140 + 70;
-            mctx.fillStyle = '#f1c40f'; mctx.beginPath(); mctx.arc(mx, mz, 4, 0, Math.PI*2); mctx.fill();
-        }
-
-        function animate() {
-            requestAnimationFrame(animate);
+        function update() {
             const dt = clock.getDelta();
             
+            // Movement
             if (!state.inVehicle) {
-                // Character controls
-                let moveX = 0, moveZ = 0;
+                let moveZ = 0;
                 if (keys['KeyW'] || touch.y < -0.2) moveZ = 1;
                 if (keys['KeyS'] || touch.y > 0.2) moveZ = -1;
                 if (keys['KeyA'] || touch.x < -0.2) player.rotation.y += 3 * dt;
                 if (keys['KeyD'] || touch.x > 0.2) player.rotation.y -= 3 * dt;
-                
                 if (moveZ !== 0) player.translateZ(moveZ * 12 * dt);
                 
-                camera.position.lerp(new THREE.Vector3(
-                    player.position.x - Math.sin(player.rotation.y) * 12,
-                    player.position.y + 6,
-                    player.position.z - Math.cos(player.rotation.y) * 12
-                ), 0.1);
+                camera.position.lerp(new THREE.Vector3(player.position.x - Math.sin(player.rotation.y) * 12, player.position.y + 6, player.position.z - Math.cos(player.rotation.y) * 12), 0.1);
                 camera.lookAt(player.position.x, player.position.y + 2, player.position.z);
             } else {
-                // Vehicle controls
                 const v = state.vehicle;
                 let drive = 0;
                 if (keys['KeyW'] || mobileKeys.accel) drive = 1;
                 if (keys['KeyS'] || mobileKeys.brake) drive = -1;
                 if (keys['KeyA'] || touch.x < -0.2) v.rotation.y += 2 * dt * (v.userData.speed/10);
                 if (keys['KeyD'] || touch.x > 0.2) v.rotation.y -= 2 * dt * (v.userData.speed/10);
-                
-                v.userData.speed += drive * 40 * dt;
-                v.userData.speed *= 0.98; // Drag
+                v.userData.speed += drive * 40 * dt; v.userData.speed *= 0.98;
                 v.translateZ(v.userData.speed * dt);
-                
                 player.position.copy(v.position);
-                camera.position.lerp(new THREE.Vector3(
-                    v.position.x - Math.sin(v.rotation.y) * 18,
-                    v.position.y + 10,
-                    v.position.z - Math.cos(v.rotation.y) * 18
-                ), 0.1);
+                camera.position.lerp(new THREE.Vector3(v.position.x - Math.sin(v.rotation.y) * 18, v.position.y + 10, v.position.z - Math.cos(v.rotation.y) * 18), 0.1);
                 camera.lookAt(v.position);
             }
 
-            // NPC Traffic Simple AI
-            vehicles.forEach(veh => {
-                if (veh === state.vehicle) return;
-                veh.translateZ(10 * dt);
-                if (veh.position.length() > 600) veh.position.set((Math.random()-0.5)*200, 1.5, (Math.random()-0.5)*200);
+            // NPCs AI
+            npcs.forEach(npc => {
+                const ud = npc.userData;
+                if (state.currentDialogue === npc) return; // Stop when talking
+                
+                if (ud.wait > 0) {
+                    ud.wait -= dt;
+                } else {
+                    const target = ud.waypoints[ud.currentWp];
+                    const dist = npc.position.distanceTo(target);
+                    if (dist < 1) {
+                        ud.currentWp = (ud.currentWp + 1) % ud.waypoints.length;
+                        ud.wait = 2 + Math.random() * 3;
+                    } else {
+                        npc.lookAt(target.x, 0, target.z);
+                        npc.translateZ(3 * dt);
+                        
+                        // Basic avoidance
+                        npcs.forEach(other => {
+                            if (other === npc) return;
+                            if (npc.position.distanceTo(other.position) < 2) npc.translateZ(-4 * dt);
+                        });
+                    }
+                }
             });
+
+            // Prompt
+            let showPrompt = false;
+            npcs.forEach(n => { if(n.position.distanceTo(player.position) < 5) showPrompt = true; });
+            if(!state.inVehicle) vehicles.forEach(v => { if(v.position.distanceTo(player.position) < 6) showPrompt = true; });
+            document.getElementById('interaction-prompt').style.display = showPrompt ? 'block' : 'none';
+
+            // HUD & Minimap
+            document.getElementById('money').innerText = `₦ ${state.money}`;
+            document.getElementById('rep').innerText = `REP: ${state.rep}`;
+            const curMission = missions[state.missionStep];
+            document.getElementById('mission-title').innerText = `Mission: ${curMission.t}`;
+            document.getElementById('mission-desc').innerText = curMission.d;
+
+            mctx.fillStyle = '#2c3e50'; mctx.fillRect(0,0,140,140);
+            mctx.strokeStyle = '#7f8c8d'; mctx.lineWidth = 1;
+            for(let i=0; i<140; i+=20) { mctx.beginPath(); mctx.moveTo(i,0); mctx.lineTo(i,140); mctx.stroke(); mctx.beginPath(); mctx.moveTo(0,i); mctx.lineTo(140,i); mctx.stroke(); }
+            const mx = (player.position.x / WORLD_SIZE) * 140 + 70, mz = (player.position.z / WORLD_SIZE) * 140 + 70;
+            mctx.fillStyle = '#f1c40f'; mctx.beginPath(); mctx.arc(mx, mz, 4, 0, Math.PI*2); mctx.fill();
+            if (curMission.target) {
+                const tx = (curMission.target.x / WORLD_SIZE) * 140 + 70, tz = (curMission.target.z / WORLD_SIZE) * 140 + 70;
+                mctx.fillStyle = '#e74c3c'; mctx.fillRect(tx-3, tz-3, 6, 6);
+            }
 
             // Lighting cycle
             state.time += dt * 0.02;
-            const sunAngle = state.time * 0.2;
+            const sunAngle = state.time * 0.2, dayStrength = Math.max(0, Math.sin(sunAngle));
             sun.position.set(Math.cos(sunAngle)*500, Math.sin(sunAngle)*500, 200);
-            const dayStrength = Math.max(0, Math.sin(sunAngle));
             scene.background.setHSL(0.6, 0.5, 0.1 + dayStrength * 0.5);
-            scene.fog.color.copy(scene.background);
-            sun.intensity = dayStrength * 1.5;
+            scene.fog.color.copy(scene.background); sun.intensity = dayStrength * 1.5;
 
-            updateHUD();
             renderer.render(scene, camera);
+            requestAnimationFrame(update);
         }
 
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
-
-        // Start
-        setTimeout(() => {
-            document.getElementById('loading').style.display = 'none';
-            animate();
-        }, 1000);
-
-        console.log("EKO LIFE: Lagos Grid initialized.");
+        // Init
+        loadGame();
+        player.position.set(state.pos.x, state.pos.y, state.pos.z);
+        window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+        setTimeout(() => { document.getElementById('loading').style.display = 'none'; update(); }, 1000);
     </script>
 </body>
 </html>
