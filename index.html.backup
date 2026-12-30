@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#101820">
+  <title>EKO LIFE — Your Lagos Story</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="loading">
+    <div class="logo">EKO LIFE</div>
+    <p>BUILDING YOUR LAGOS...</p>
+  </div>
+
+  <div id="game"></div>
+
+  <div id="hud">
+    <header>
+      <div class="brand">EKO <span>LIFE</span></div>
+      <div class="money">₦ <span id="cash">25,000</span></div>
+    </header>
+
+    <div class="status">
+      <div>ENERGY <span id="energy">100%</span></div>
+      <div>HEALTH <span id="health">100%</span></div>
+    </div>
+
+    <div class="location">📍 LAGOS MAINLAND</div>
+
+    <div class="mission">
+      <small>YOUR FIRST MISSION</small>
+      <strong>Explore your new neighbourhood</strong>
+      <span>Walk around and discover Lagos.</span>
+    </div>
+
+    <div class="controls">
+      <div class="joystick" id="joystick">
+        <div class="stick" id="stick"></div>
+      </div>
+      <button id="run" type="button" aria-pressed="false">RUN</button>
+      <button id="interact">INTERACT</button>
+    </div>
+
+    <div id="message">Welcome to EKO LIFE.</div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
