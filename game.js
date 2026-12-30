@@ -1,4 +1,5 @@
 import "./eko-systems.js";
+import { moveWithCollisions } from "./world-physics.js";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 const container = document.getElementById('game');
@@ -100,6 +101,14 @@ landmark('school','Learning centre',-4,34,0x9b7d45);
 landmark('clinic','Community clinic',4,46,0x6b9b83);
 landmark('fuel','Fuel station',4,-44,0x9a7544);
 landmark('home','Residential compound',-4,58,0xc18c66);
+
+// Collision boundaries for the seven service buildings.
+const worldCollisionBoxes = landmarks.map(({position}) => ({
+  minX: position.x - 1.25,
+  maxX: position.x + 1.25,
+  minZ: position.z - 1.0,
+  maxZ: position.z + 1.0
+}));
 
 // Lightweight low-poly pedestrians provide real street-level social interactions.
 const pedestrians=[];
@@ -226,7 +235,15 @@ document.getElementById('interact').addEventListener('click',()=>{if(insideInter
 
 camera.position.set(0,7,14);camera.lookAt(player.position);
 let last=performance.now();
-function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.08);last=now;let x=joyX,z=joyY;if(keys.w||keys.arrowup)z=-1;if(keys.s||keys.arrowdown)z=1;if(keys.a||keys.arrowleft)x=-1;if(keys.d||keys.arrowright)x=1;const inputLength=Math.hypot(x,z),moving=inputLength>.12,running=!!(keys.shift||runEnabled),vehicleActive=!!window.EkoLifeSystems?.isVehicleActive?.(),vehicleName=String(window.EkoLifeSystems?.getVehicle?.()||'').toLowerCase();if(moving){x/=inputLength;z/=inputLength;player.rotation.y=Math.atan2(x,z);const speed=vehicleActive?(vehicleName.includes('car')?12:vehicleName.includes('motorcycle')?10:7):(running?6.2:4);player.position.x+=x*speed*dt;player.position.z+=z*speed*dt;playAnimation(running&&runAction?runAction:walkAction);}else if(activeAction){activeAction.fadeOut(.18);activeAction=null;}if(mixer)mixer.update(dt);for(const npc of pedestrians){npc.group.position.z+=npc.direction*npc.speed*dt;if(npc.group.position.z>68||npc.group.position.z< -68){npc.direction*=-1;npc.group.rotation.y=npc.direction>0?0:Math.PI;}}player.position.x=THREE.MathUtils.clamp(player.position.x,-6,6);player.position.z=THREE.MathUtils.clamp(player.position.z,insideInterior?-6:-75,insideInterior?6:75);if(moving)window.EkoLifeSystems?.onMovement?.(dt,running,vehicleActive);cameraTarget.set(player.position.x,insideInterior?4.4:5.5,player.position.z+(insideInterior?4.2:9));camera.position.lerp(cameraTarget,1-Math.exp(-12*dt));camera.lookAt(player.position.x,1,player.position.z);renderer.render(scene,camera);}
+function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.08);last=now;let x=joyX,z=joyY;if(keys.w||keys.arrowup)z=-1;if(keys.s||keys.arrowdown)z=1;if(keys.a||keys.arrowleft)x=-1;if(keys.d||keys.arrowright)x=1;const inputLength=Math.hypot(x,z),moving=inputLength>.12,running=!!(keys.shift||runEnabled),vehicleActive=!!window.EkoLifeSystems?.isVehicleActive?.(),vehicleName=String(window.EkoLifeSystems?.getVehicle?.()||'').toLowerCase();if(moving){x/=inputLength;z/=inputLength;player.rotation.y=Math.atan2(x,z);const speed=vehicleActive?(vehicleName.includes('car')?12:vehicleName.includes('motorcycle')?10:7):(running?6.2:4);const nextPosition = moveWithCollisions(
+        player.position,
+        x * speed * dt,
+        z * speed * dt,
+        vehicleActive ? 0.65 : 0.38,
+        insideInterior ? [] : worldCollisionBoxes
+      );
+      player.position.x = nextPosition.x;
+      player.position.z = nextPosition.z;playAnimation(running&&runAction?runAction:walkAction);}else if(activeAction){activeAction.fadeOut(.18);activeAction=null;}if(mixer)mixer.update(dt);for(const npc of pedestrians){npc.group.position.z+=npc.direction*npc.speed*dt;if(npc.group.position.z>68||npc.group.position.z< -68){npc.direction*=-1;npc.group.rotation.y=npc.direction>0?0:Math.PI;}}player.position.x=THREE.MathUtils.clamp(player.position.x,-6,6);player.position.z=THREE.MathUtils.clamp(player.position.z,insideInterior?-6:-75,insideInterior?6:75);if(moving)window.EkoLifeSystems?.onMovement?.(dt,running,vehicleActive);cameraTarget.set(player.position.x,insideInterior?4.4:5.5,player.position.z+(insideInterior?4.2:9));camera.position.lerp(cameraTarget,1-Math.exp(-12*dt));camera.lookAt(player.position.x,1,player.position.z);renderer.render(scene,camera);}
 requestAnimationFrame(animate);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 notify('Welcome to EKO LIFE. Your Lagos story begins!');
