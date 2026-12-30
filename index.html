@@ -1,13 +1,79 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>eko-life</title>
-  </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.js"></script>
-  </body>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#101820">
+  <title>EKO LIFE — Your Lagos Story</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/eko-systems.css">
+</head>
+<body>
+  <div id="loading">
+    <div class="logo">EKO <span>LIFE</span></div>
+    <p>ENTERING YOUR WORLD</p>
+  </div>
+
+  <div id="game"></div>
+
+  <div id="hud">
+    <header>
+      <div class="brand">EKO<span>LIFE</span></div>
+      <div class="wallet">
+        <span class="wallet-label">WALLET</span>
+        <span class="wallet-value">₦ <span id="cash">25,000</span></span>
+      </div>
+    </header>
+
+    <div class="status">
+      <div class="stat-line">
+        <span class="stat-icon">E</span>
+        <div class="stat-content">
+          <div class="stat-heading"><span>ENERGY</span><span id="energy">100%</span></div>
+          <div class="meter"><div class="meter-fill energy-fill"></div></div>
+        </div>
+      </div>
+      <div class="stat-line">
+        <span class="stat-icon health-icon">+</span>
+        <div class="stat-content">
+          <div class="stat-heading"><span>HEALTH</span><span id="health">100%</span></div>
+          <div class="meter"><div class="meter-fill health-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="location">
+      <span class="location-dot"></span>
+      <div class="location-copy">
+        <small>CURRENT LOCATION</small>
+        <strong>LAGOS MAINLAND</strong>
+      </div>
+      <span class="location-arrow">⌖</span>
+    </div>
+
+    <div class="mission">
+      <div class="mission-indicator"></div>
+      <div class="mission-copy">
+        <small>ACTIVE OBJECTIVE</small>
+        <strong>Explore your neighbourhood</strong>
+        <span>Discover what Lagos has to offer.</span>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="joystick" id="joystick">
+        <div class="stick" id="stick"></div>
+      </div>
+
+      <div class="action-controls">
+        <button id="run" type="button" aria-pressed="false">RUN</button>
+        <button id="interact">INTERACT</button>
+      </div>
+    </div>
+
+    <div id="message">Welcome to EKO LIFE.</div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
 </html>

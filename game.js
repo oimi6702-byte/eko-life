@@ -1,3 +1,4 @@
+import "./eko-systems.js";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 const container = document.getElementById('game');
